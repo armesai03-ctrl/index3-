@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#1a227f",
+                        "primary-light": "#e8eaf6",
+                        "background-light": "#f4f6fb",
+                    },
+                    fontFamily: {
+                        "display": ["Noto Sans Lao", "sans-serif"]
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+    /* CSS ຈັດການການພິມບິນໃຫ້ຍິງອອກເຄື່ອງ XP-80C ໄດ້ທັນທີ ແລະ ຂະໜາດພໍດີເຈ້ຍ 80mm */
+    @media print {
+        @page { 
+            size: 80mm auto; 
+            margin: 0mm; 
+        }
+        body * { 
+            display: none !important; 
+        }
+        #receipt-print, #receipt-print * { 
+            display: block !important; 
+        }
+        #receipt-print {
+            position: absolute; 
+            left: 0; 
+            top: 0; 
+            width: 72mm !important; 
+            padding: 3mm !important; 
+            margin: 0 !important; 
+            background: white; 
+            color: #000 !important;
+        }
+    }
+    body { font-family: 'Noto Sans Lao', sans-serif; }
+    #receipt-print { display: none; font-family: 'Courier New', 'Noto Sans Lao', monospace; color: #000; line-height: 1.4; font-weight: bold; }
+    .receipt-line { border-top: 2px dashed #000; margin: 6px 0; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+    <title>Smart Coffee POS System</title>
+</head>
+<body class="bg-background-light font-display text-slate-900 min-h-screen flex flex-col">
+
+<div id="receipt-print">
+    <div style="text-align:center;">
+        <div style="font-weight:bold; font-size:16px;">ຮ້ານກາເຟ ສຸດພິເສດ</div>
+        <div style="font-size:11px;">ໂທ: 020 93110231</div>
+        <div style="font-size:15px; font-weight:bold; margin: 5px 0;">ຄິວທີ: <span id="print-queue-num">000</span></div>
+        <div style="font-size:11px; border: 1px solid #000; display: inline-block; padding: 2px 6px;">ໃບບິນຮັບເງິນ</div>
+    </div>
+    <div style="display:flex; justify-content:space-between; font-size:10px; margin-top:8px;">
+        <span>ວັນທີ: <span id="print-date"></span></span>
+        <span>ເວລາ: <span id="print-time"></span></span>
+    </div>
+    <div class="receipt-line"></div>
+    <table style="width: 100%; font-size: 11px; border-collapse: collapse;">
+        <thead>
+            <tr style="border-bottom: 1px solid #000;">
+                <th align="left">ລາຍການ</th>
+                <th align="center" style="width:25px;">ຈຳນວນ</th>
+                <th align="right" style="width:65px;">ລາຄາ</th>
+            </tr>
+        </thead>
+        <tbody id="print-items-list"></tbody>
+    </table>
+    <div class="receipt-line"></div>
+    <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:13px;">
+        <span>ລວມທັງໝົດ:</span>
+        <span id="print-total">0 ກີບ</span>
+    </div>
+    <div style="text-align:center; margin-top:15px; font-size:10px;">
+        *** ຂອບໃຈທີ່ໃຊ້ບໍລິການ ***
+    </div>
+</div>
+
+<nav class="bg-white border-b border-primary/10 px-4 py-3 flex items-center justify-between shadow-sm">
+    <div class="flex items-center gap-3">
+        <div class="bg-primary text-white p-2 rounded-xl flex items-center justify-center shadow">
+            <span class="material-symbols-outlined">local_cafe</span>
+        </div>
+        <h1 class="text-xl font-bold text-primary">Smart Coffee POS System</h1>
+    </div>
+    <div class="flex items-center gap-2">
+        <button onclick="openShiftModal()" class="flex items-center gap-1 px-3 py-1.5 bg-amber-500 text-white rounded-xl text-sm font-bold shadow hover:bg-amber-600 transition-all">
+            <span class="material-symbols-outlined text-[18px]">lock_clock</span> ປິດຍອດ Shift
+        </button>
+        <button onclick="openAddProductModal()" class="flex items-center gap-1 px-3 py-1.5 bg-green-600 text-white rounded-xl text-sm font-bold shadow hover:bg-green-700 transition-all">
+            <span class="material-symbols-outlined text-[18px]">add_box</span> ເພີ່ມເມນູໃໝ່
+        </button>
+    </div>
+</nav>
+
+<div class="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden h-[calc(100vh-65px)]">
+    
+    <div class="lg:col-span-4 border-r border-slate-200 bg-slate-50 flex flex-col justify-between h-full overflow-hidden">
+        <div class="p-4 border-b bg-white flex items-center justify-between">
+            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                <span class="material-symbols-outlined text-primary">shopping_basket</span>
+                ລາຍການສັ່ງຊື້ໃນກະຕ່າ
+            </h2>
+            <button onclick="clearCart()" class="text-xs bg-red-50 text-red-500 px-2.5 py-1 rounded-md font-bold hover:bg-red-100 transition-all">ລ້າງກະຕ່າ</button>
+        </div>
+        
+        <div id="cart-items-list" class="flex-1 p-4 space-y-3 overflow-y-auto">
+            <p class="text-slate-400 text-center text-sm mt-10">ຍັງບໍ່ມີລາຍການສິນຄ້າ</p>
+        </div>
+
+        <div class="p-4 bg-white border-t border-slate-200 space-y-3">
+            <div class="space-y-1 text-sm">
+                <div class="flex justify-between text-slate-500">
+                    <span>ຈຳນວນທັງໝົດ:</span>
+                    <span id="cart-side-count" class="font-bold text-slate-800">0 ລາຍການ</span>
+                </div>
+                <div class="flex justify-between text-lg font-bold text-primary">
+                    <span>ລວມເປັນເງິນ:</span>
+                    <span id="cart-side-total">0 ກີບ</span>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="saveOrderOnly()" class="py-3 bg-slate-700 hover:bg-slate-800 text-white font-bold rounded-xl shadow active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 text-sm">
+                    <span class="material-symbols-outlined text-[18px]">database</span> ບັນທຶກຢ່າງດຽວ
+                </button>
+                <button onclick="printReceiptOnly()" class="py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 text-sm">
+                    <span class="material-symbols-outlined text-[18px]">print</span> ພິມໃບບິນຂາຍ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="lg:col-span-8 flex flex-col bg-white overflow-hidden h-full relative">
+        <div class="p-3 bg-slate-50 border-b flex flex-col sm:flex-row gap-2">
+            <input id="search-input" oninput="filterProducts(this.value)" type="text" placeholder="ຄົ້ນຫາເມນູກາເຟ..." class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20">
+            <div class="flex gap-1 overflow-x-auto no-scrollbar">
+                <button onclick="filterCategory('all')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-primary text-white whitespace-nowrap">ທັງໝົດ</button>
+                <button onclick="filterCategory('coffee')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200 text-slate-700 whitespace-nowrap">ກາເຟ</button>
+                <button onclick="filterCategory('tea')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200 text-slate-700 whitespace-nowrap">ຊາ</button>
+            </div>
+        </div>
+
+        <div class="flex-1 p-4 overflow-y-auto">
+            <div id="product-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4"></div>
+        </div>
+    </div>
+</div>
+
+<div id="custom-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
+    <div class="bg-white rounded-2xl w-full max-w-md p-6 overflow-hidden shadow-2xl">
+        <h3 id="modal-product-name" class="text-lg font-bold text-primary mb-3">ຊື່ເມນູ</h3>
+        <div class="mb-4">
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-2">ປະເພດ (Variants)</label>
+            <div id="variant-options" class="grid grid-cols-3 gap-2"></div>
+        </div>
+        <div class="mb-4">
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-2">ລະດັບຄວາມຫວານ</label>
+            <div id="sweet-options" class="grid grid-cols-4 gap-2"></div>
+        </div>
+        <div class="mb-5">
+            <label class="block text-xs font-bold text-slate-500 uppercase mb-2">ທັອບປິ້ງ (+5,000 ກີບ)</label>
+            <div id="topping-options" class="grid grid-cols-2 gap-2"></div>
+        </div>
+        <div class="flex gap-3">
+            <button onclick="closeCustomModal()" class="flex-1 py-2.5 border rounded-xl font-semibold text-slate-500">ຍົກເລີກ</button>
+            <button onclick="confirmAddToCart()" class="flex-1 py-2.5 bg-primary text-white rounded-xl font-bold shadow-lg">ໃສ່ກະຕ່າ</button>
+        </div>
+    </div>
+</div>
+
+<div id="add-product-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
+    <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
+        <h3 class="text-lg font-bold text-primary mb-4">ເພີ່ມເມນູໃໝ່ເຂົ້າລະບົບ</h3>
+        <div class="space-y-3 mb-5">
+            <div>
+                <label class="block text-xs font-bold mb-1">ຊື່ເມນູ (ພາສາລາວ)</label>
+                <input id="new-name" type="text" placeholder="ຕົວຢ່າງ: ເອັດສະເປັສໂຊ" class="w-full border p-2 rounded-xl text-sm">
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="block text-xs font-bold mb-1">ລາຄາເລີ່ມຕົ້ນ (ກີບ)</label>
+                    <input id="new-price" type="number" placeholder="20000" class="w-full border p-2 rounded-xl text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold mb-1">ໝວດໝູ່</label>
+                    <select id="new-cat" class="w-full border p-2 rounded-xl text-sm">
+                        <option value="coffee">ກາເຟ (Coffee)</option>
+                        <option value="tea">ຊາ (Tea)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="flex gap-3">
+            <button onclick="closeAddProductModal()" class="flex-1 py-2.5 border rounded-xl text-slate-500">ຍົກເລີກ</button>
+            <button onclick="saveNewProduct()" class="flex-1 py-2.5 bg-green-600 text-white rounded-xl font-bold">บันທຶກເມນູ</button>
+        </div>
+    </div>
+</div>
+
+<div id="shift-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
+    <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
+        <h3 class="text-lg font-bold text-primary mb-3">ລາຍງານປິດກະລາ (Shift Close)</h3>
+        <div class="space-y-2 text-sm mb-4 bg-slate-50 p-3 rounded-xl border border-slate-100">
+            <div class="flex justify-between"><span>ເງິນກອງທຶນ (Petty Cash):</span><span class="font-bold">100,000 ກີບ</span></div>
+            <div class="flex justify-between text-green-600"><span>ຍອດຂາຍໃນລະບົບ:</span><span id="shift-system-sales" class="font-bold">0 ກີບ</span></div>
+            <div class="flex justify-between border-t pt-2 text-primary font-bold"><span>ຍອດລວມທີ່ຕ້ອງມີ:</span><span id="shift-expected">100,000 ກີບ</span></div>
+        </div>
+        <div class="mb-5">
+            <label class="block text-xs font-bold text-slate-600 mb-1">ປ້ອນຈຳນວນເງິນສົດທີ່ນັບໄດ້ແທ້:</label>
+            <input id="shift-actual-cash" type="number" oninput="calculateShiftReconciliation()" placeholder="0" class="w-full border p-2.5 rounded-xl font-bold text-lg text-primary">
+            <div id="shift-diff-box" class="mt-2 text-xs font-bold hidden"></div>
+        </div>
+        <div class="flex gap-3">
+            <button onclick="closeShiftModal()" class="flex-1 py-2.5 border rounded-xl text-slate-500">ກັບຄືນ</button>
+            <button onclick="submitShiftClose()" class="flex-1 py-2.5 bg-amber-500 text-white rounded-xl font-bold shadow-md">ຢືນຢັນປິດ Shift</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let PRODUCTS = [
+    { id: 1, name: 'ອາເມຣິກາໂນ (Americano)', price: 15000, cat: 'coffee' },
+    { id: 2, name: 'ລາເຕ້ (Latte)', price: 18000, cat: 'coffee' },
+    { id: 3, name: 'ຄາປູຊີໂນ (Cappuccino)', price: 18000, cat: 'coffee' },
+    { id: 4, name: 'ເອັດສະເປັສໂຊ (Espresso)', price: 15000, cat: 'coffee' },
+    { id: 5, name: 'ເມາະຄາ (Mocha)', price: 20000, cat: 'coffee' },
+    { id: 6, name: 'ມັດຊະ (Matcha Latte)', price: 20000, cat: 'tea' },
+    { id: 7, name: 'ຊາໄທ (Thai Tea)', price: 16000, cat: 'tea' }
+];
+
+const RECIPES = {
+    'coffee': { 'Coffee_Beans_g': 18, 'Milk_ml': 0, 'Cup_Pcs': 1, 'Straw_Pcs': 1 },
+    'Latte': { 'Coffee_Beans_g': 18, 'Milk_ml': 120, 'Cup_Pcs': 1, 'Straw_Pcs': 1 },
+    'Cappuccino': { 'Coffee_Beans_g': 18, 'Milk_ml': 100, 'Cup_Pcs': 1, 'Straw_Pcs': 1 },
+    'Mocha': { 'Coffee_Beans_g': 18, 'Milk_ml': 100, 'Chocolate_g': 15, 'Cup_Pcs': 1, 'Straw_Pcs': 1 },
+    'tea': { 'Tea_Powder_g': 15, 'Milk_ml': 80, 'Cup_Pcs': 1, 'Straw_Pcs': 1 }
+};
+
+let cart = [];
+let currentQueueNum = 0;
+let totalSalesToday = 0; 
+let pettyCash = 100000; 
+
+let selectedProduct = null;
+let currentCategory = 'all';
+let searchQuery = '';
+
+const VARIANTS = [{name:'ຮ້ອນ', price:0}, {name:'ເຢັນ', price:3000}, {name:'ປັ່ນ', price:5000}];
+const SWEETNESS = ['100%', '50%', '25%', '0%'];
+const TOPPINGS = [{name:'ເພີ່ມ Shot', price:5000}, {name:'ວຸ້ນກາເຟ', price:5000}, {name:'ຟອງນົມ', price:3000}];
+
+let chosenVariant = VARIANTS[1];
+let chosenSweet = '100%';
+let chosenToppings = [];
+
+function renderProducts(list) {
+    const grid = document.getElementById('product-grid');
+    grid.innerHTML = list.map(p => `
+        <div onclick="openCustomModal(${p.id})" class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm hover:shadow-md cursor-pointer transition-all flex flex-col justify-between h-28">
+            <h3 class="font-bold text-slate-800 text-sm leading-snug line-clamp-2">${p.name}</h3>
+            <div class="flex items-center justify-between mt-2">
+                <p class="text-primary font-bold text-xs">${p.price.toLocaleString()} ກີບ</p>
+                <div class="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-lg">+</div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function getFilteredProducts() {
+    return PRODUCTS.filter(p => {
+        const matchCat = currentCategory === 'all' || p.cat === currentCategory;
+        const matchSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase());
+        return matchCat && matchSearch;
+    });
+}
+
+function filterCategory(cat) { currentCategory = cat; renderProducts(getFilteredProducts()); }
+function filterProducts(q) { searchQuery = q; renderProducts(getFilteredProducts()); }
+
+function openCustomModal(productId) {
+    selectedProduct = PRODUCTS.find(p => p.id === productId);
+    document.getElementById('modal-product-name').innerText = selectedProduct.name;
+    chosenVariant = VARIANTS[1];
+    chosenSweet = '100%';
+    chosenToppings = [];
+
+    document.getElementById('variant-options').innerHTML = VARIANTS.map(v => `
+        <button onclick="setVariant('${v.name}')" id="v-${v.name}" class="py-1.5 rounded-xl border text-xs font-bold text-center ${v.name==='ເຢັນ'?'bg-primary text-white border-primary':'bg-white text-slate-700'}">
+            ${v.name} (+${v.price})
+        </button>
+    `).join('');
+
+    document.getElementById('sweet-options').innerHTML = SWEETNESS.map(s => `
+        <button onclick="setSweetness('${s}')" id="s-${s}" class="py-1.5 rounded-xl border text-xs font-bold text-center ${s==='100%'?'bg-primary text-white border-primary':'bg-white text-slate-700'}">
+            ${s}
+        </button>
+    `).join('');
+
+    document.getElementById('topping-options').innerHTML = TOPPINGS.map(t => `
+        <button onclick="toggleTopping('${t.name}')" id="t-${t.name}" class="py-1.5 rounded-xl border text-xs font-bold text-center bg-white text-slate-700">
+            ${t.name}
+        </button>
+    `).join('');
+
+    document.getElementById('custom-modal').classList.remove('hidden');
+}
+
+function closeCustomModal() { document.getElementById('custom-modal').classList.add('hidden'); }
+
+function setVariant(name) {
+    chosenVariant = VARIANTS.find(v => v.name === name);
+    VARIANTS.forEach(v => {
+        const btn = document.getElementById(`v-${v.name}`);
+        if(v.name === name) btn.className = "py-1.5 rounded-xl border text-xs font-bold text-center bg-primary text-white border-primary";
+        else btn.className = "py-1.5 rounded-xl border text-xs font-bold text-center bg-white text-slate-700";
+    });
+}
+
+function setSweetness(s) {
+    chosenSweet = s;
+    SWEETNESS.forEach(sw => {
+        const btn = document.getElementById(`s-${sw}`);
+        if(sw === s) btn.className = "py-1.5 rounded-xl border text-xs font-bold text-center bg-primary text-white border-primary";
+        else btn.className = "py-1.5 rounded-xl border text-xs font-bold text-center bg-white text-slate-700";
+    });
+}
+
+function toggleTopping(name) {
+    const topping = TOPPINGS.find(t => t.name === name);
+    const idx = chosenToppings.findIndex(t => t.name === name);
+    const btn = document.getElementById(`t-${name}`);
+    if (idx > -1) {
+        chosenToppings.splice(idx, 1);
+        btn.className = "py-1.5 rounded-xl border text-xs font-bold text-center bg-white text-slate-700";
+    } else {
+        chosenToppings.push(topping);
+        btn.className = "py-1.5 rounded-xl border text-xs font-bold text-center bg-primary text-white border-primary";
+    }
+}
+
+function confirmAddToCart() {
+    let finalPrice = selectedProduct.price + chosenVariant.price;
+    chosenToppings.forEach(t => finalPrice += t.price);
+    const displayName = `${selectedProduct.name} (${chosenVariant.name}/${chosenSweet}) ${chosenToppings.map(t=>t.name).join(',')}`;
+    
+    const existingItemIdx = cart.findIndex(item => item.fullName === displayName);
+    if(existingItemIdx > -1) {
+        cart[existingItemIdx].quantity++;
+    } else {
+        cart.push({
+            id: selectedProduct.id,
+            baseName: selectedProduct.name,
+            fullName: displayName,
+            price: finalPrice,
+            quantity: 1,
+            category: selectedProduct.cat
+        });
+    }
+    updateCartUI();
+    closeCustomModal();
+}
+
+function updateCartUI() {
+    const totalItems = cart.reduce((sum, i) => sum + i.quantity, 0);
+    const totalPrice = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
+    
+    document.getElementById('cart-side-count').innerText = `${totalItems} ລາຍການ`;
+    document.getElementById('cart-side-total').innerText = `${totalPrice.toLocaleString()} ກີບ`;
+
+    const container = document.getElementById('cart-items-list');
+    if(cart.length === 0) {
+        container.innerHTML = '<p class="text-slate-400 text-center text-sm mt-10">ຍັງບໍ່ມີລາຍການສິນຄ້າ</p>';
+        return;
+    }
+
+    container.innerHTML = cart.map((item, idx) => `
+        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex justify-between items-center gap-2">
+            <div class="flex-1 min-w-0">
+                <p class="font-bold text-slate-800 text-sm truncate">${item.fullName}</p>
+                <p class="text-xs text-primary font-bold mt-0.5">${item.price.toLocaleString()} ກີບ</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="flex items-center border border-slate-200 rounded-lg bg-slate-50">
+                    <button onclick="changeQty(${idx}, -1)" class="px-2 py-0.5 text-slate-600 font-bold hover:bg-slate-200 rounded-l-lg">-</button>
+                    <span class="px-2 text-xs font-bold font-mono text-slate-800">${item.quantity}</span>
+                    <button onclick="changeQty(${idx}, 1)" class="px-2 py-0.5 text-slate-600 font-bold hover:bg-slate-200 rounded-r-lg">+</button>
+                </div>
+                <button onclick="removeCartItem(${idx})" class="text-red-500 hover:text-red-700 flex items-center">
+                    <span class="material-symbols-outlined text-[20px]">delete</span>
+                </button>
+            </div>
+        </div>
+    `).join('');
+}
+
+function changeQty(idx, amount) {
+    cart[idx].quantity += amount;
+    if(cart[idx].quantity <= 0) cart.splice(idx, 1);
+    updateCartUI();
+}
+
+function removeCartItem(idx) {
+    cart.splice(idx, 1);
+    updateCartUI();
+}
+
+function clearCart() { cart = []; updateCartUI(); }
+
+// ປຸ່ມທີ 1: ບັນທຶກອໍເດີລົງ SQL ຢ່າງດຽວ (ບໍ່ມີການພິມເຈ້ຍ)
+function saveOrderOnly() {
+    if(cart.length === 0) return alert('ກະລຸນາເລືອກເມນູກ່ອນ!');
+    
+    currentQueueNum++;
+    const totalPrice = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
+    totalSalesToday += totalPrice;
+
+    const newOrder = { queue: currentQueueNum, items: [...cart], total: totalPrice };
+    
+    sendStockDecrementToSQL(newOrder);
+    
+    alert(`✓ ບັນທຶກອໍເດີ ຄິວທີ #${currentQueueNum} ເຂົ້າ SQL ແລ້ວ! (ບໍ່ພິມບິນ)`);
+    clearCart();
+}
+
+// ປຸ່ມທີ 2: ບັນທຶກອໍເດີ + ສັ່ງຍິງພິມໃບບິນຂາຍອອກເຄື່ອງທັນທີ 1 ໃບ (ບໍ່ມີບິນຄົວຊ້ອນ)
+function printReceiptOnly() {
+    if(cart.length === 0) return alert('ກະລຸນາເລືອກເມນູກ່ອນ!');
+    
+    currentQueueNum++;
+    const totalPrice = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
+    totalSalesToday += totalPrice;
+
+    const newOrder = { queue: currentQueueNum, items: [...cart], total: totalPrice };
+
+    // ສົ່ງຕັດສະຕັອກ SQL
+    sendStockDecrementToSQL(newOrder);
+
+    // ຍິງຄຳສັ່ງພິມໃບບິນຮັບເງິນຫຼັກທັນທີ
+    triggerReceiptPrint(newOrder);
+    
+    clearCart();
+}
+
+function sendStockDecrementToSQL(orderData) {
+    let rawMaterialsUsed = {};
+    orderData.items.forEach(item => {
+        let recipe = RECIPES[item.baseName] || RECIPES[item.category];
+        if (recipe) {
+            for (let ingredient in recipe) {
+                if (!rawMaterialsUsed[ingredient]) rawMaterialsUsed[ingredient] = 0;
+                rawMaterialsUsed[ingredient] += (recipe[ingredient] * item.quantity);
+            }
+        }
+    });
+
+    fetch('/api/inventory/decrement', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_id: orderData.queue, materials: rawMaterialsUsed })
+    })
+    .then(res => res.json())
+    .catch(err => console.log('Simulated Locally'));
+}
+
+function triggerReceiptPrint(order) {
+    document.getElementById('print-queue-num').innerText = order.queue.toString().padStart(3, '0');
+    
+    const listBody = document.getElementById('print-items-list');
+    listBody.innerHTML = order.items.map(item => `
+        <tr style="border-bottom: 1px dashed #000;">
+            <td style="padding: 4px 0; font-size:11px;">${item.fullName}</td>
+            <td align="center">${item.quantity}</td>
+            <td align="right">${(item.price * item.quantity).toLocaleString()}</td>
+        </tr>
+    `).join('');
+
+    document.getElementById('print-total').innerText = order.total.toLocaleString() + ' ກີບ';
+
+    const now = new Date();
+    document.getElementById('print-date').innerText = now.toLocaleDateString('lo-LA');
+    document.getElementById('print-time').innerText = now.toLocaleTimeString('lo-LA');
+
+    // ຄຳສັ່ງພິມບິນຍິງຕົງ (ຈະຂ້າມໜ້າ Preview ຖ້າເປີດ Kiosk ໂໝດ)
+    window.print();
+}
+
+function openAddProductModal() { document.getElementById('add-product-modal').classList.remove('hidden'); }
+function closeAddProductModal() { document.getElementById('add-product-modal').classList.add('hidden'); }
+function saveNewProduct() {
+    const name = document.getElementById('new-name').value;
+    const price = parseInt(document.getElementById('new-price').value);
+    const cat = document.getElementById('new-cat').value;
+
+    if(!name || !price) return alert('ກະລຸນາປ້ອນຂໍ້ມູນໃຫ້ຄົບຖ້ວນ!');
+
+    const newId = PRODUCTS.length + 1;
+    PRODUCTS.push({ id: newId, name: name, price: price, cat: cat });
+    RECIPES[name] = { 'Coffee_Beans_g': 18, 'Cup_Pcs': 1, 'Straw_Pcs': 1 };
+
+    renderProducts(getFilteredProducts());
+    closeAddProductModal();
+    
+    document.getElementById('new-name').value = '';
+    document.getElementById('new-price').value = '';
+}
+
+function openShiftModal() {
+    document.getElementById('shift-system-sales').innerText = totalSalesToday.toLocaleString() + ' ກີບ';
+    document.getElementById('shift-expected').innerText = (pettyCash + totalSalesToday).toLocaleString() + ' ກີບ';
+    document.getElementById('shift-modal').classList.remove('hidden');
+}
+function closeShiftModal() { document.getElementById('shift-modal').classList.add('hidden'); document.getElementById('shift-diff-box').classList.add('hidden'); document.getElementById('shift-actual-cash').value=''; }
+
+function calculateShiftReconciliation() {
+    const actual = parseInt(document.getElementById('shift-actual-cash').value) || 0;
+    const expected = pettyCash + totalSalesToday;
+    const diff = actual - expected;
+    const diffBox = document.getElementById('shift-diff-box');
+    
+    diffBox.classList.remove('hidden');
+    if(diff === 0) {
+        diffBox.className = "mt-2 text-xs font-bold text-green-600";
+        diffBox.innerText = "✓ ຍອດເງິນສົດຕົວກົງເປະ ກັບລະບົບ";
+    } else if(diff > 0) {
+        diffBox.className = "mt-2 text-xs font-bold text-amber-600";
+        diffBox.innerText = `⚠️ ເງິນເກີນໃນລະບົບ: +${diff.toLocaleString()} ກີບ`;
+    } else {
+        diffBox.className = "mt-2 text-xs font-bold text-red-600";
+        diffBox.innerText = `❌ ເງິນาด (ບໍ່ຄົບ): ${diff.toLocaleString()} ກີບ`;
+    }
+}
+
+function submitShiftClose() {
+    const actual = parseInt(document.getElementById('shift-actual-cash').value);
+    if(isNaN(actual)) return alert('ກະລຸນາປ້ອນເງິນສົດທີ່ນັບໄດ້ກ່ອນ!');
+    
+    fetch('/api/shift/close', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            expected_cash: pettyCash + totalSalesToday,
+            actual_cash: actual,
+            variance: actual - (pettyCash + totalSalesToday),
+            sales_amount: totalSalesToday
+        })
+    }).then(() => {
+        alert('ປິດ Shift ຮຽບຮ້ອຍແລ້ວ!');
+        location.reload();
+    });
+}
+
+renderProducts(PRODUCTS);
+</script>
+</body>
+</html>
